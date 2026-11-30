@@ -27,6 +27,9 @@ import com.example.ui.components.BentoCard
 import com.example.ui.components.BentoLabel
 import com.example.ui.components.CameraViewAngle
 import com.example.ui.components.Character3DView
+import com.example.ui.components.preferredView
+import com.example.data.catalog.ExerciseTips
+import kotlin.random.Random
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.LocalCausaSuiColors
 import com.example.ui.viewmodel.ActiveWorkoutState
@@ -45,7 +48,6 @@ fun WorkoutSessionScreen(
 ) {
     val colors = LocalCausaSuiColors.current
     var showQuitConfirm by remember { mutableStateOf(false) }
-    var cameraAngle by remember { mutableStateOf(CameraViewAngle.FACE) }
 
     BackHandler { showQuitConfirm = true }
 
@@ -100,6 +102,10 @@ fun WorkoutSessionScreen(
             val displayName = ExerciseCatalog.displayExerciseName(def, session.location, tier)
             val sets = ExerciseCatalog.adjustedSets(def.baseSets, session.difficulty)
             val animKind = if (session.location == WorkoutLocation.SALLE) def.animGym else def.animHome
+            var userAngle by remember(exId, session.location) { mutableStateOf<CameraViewAngle?>(null) }
+            val cameraAngle = userAngle ?: animKind.preferredView()
+            val tipSeed = remember(exId, session.currentIndex) { Random.nextInt() }
+            val picked = remember(exId, session.location, tipSeed) { ExerciseTips.pick(exId, session.location, tipSeed) }
 
             Text(
                 text = displayName,
@@ -109,7 +115,7 @@ fun WorkoutSessionScreen(
 
             // Carte 3D Orange avec mouvement en boucle + sélecteur Face / Profil / Dos
             BentoCard(
-                backgroundColor = colors.workout,
+                backgroundColor = colors.cardElevated,
                 cornerRadius = 28.dp,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -120,7 +126,7 @@ fun WorkoutSessionScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    BentoLabel(def.muscleGroup, colors.onWorkout.copy(alpha = 0.8f))
+                    BentoLabel(def.muscleGroup, colors.textMuted)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         CameraViewAngle.entries.forEach { angle ->
                             val sel = cameraAngle == angle
@@ -128,15 +134,15 @@ fun WorkoutSessionScreen(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(50))
                                     .background(
-                                        if (sel) colors.onWorkout else colors.onWorkout.copy(alpha = 0.18f)
+                                        if (sel) colors.text else colors.text.copy(alpha = 0.12f)
                                     )
-                                    .clickable { cameraAngle = angle }
+                                    .clickable { userAngle = angle }
                                     .padding(horizontal = 10.dp, vertical = 4.dp)
                             ) {
                                 Text(
                                     text = angle.label,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (sel) colors.workout else colors.onWorkout
+                                    color = if (sel) colors.background else colors.text
                                 )
                             }
                         }
@@ -156,6 +162,8 @@ fun WorkoutSessionScreen(
                         reduceMotion = reduceMotion,
                         economy30Fps = state.profile.economy30Fps,
                         interactiveOrbit = true,
+                        atGym = session.location == WorkoutLocation.SALLE,
+                        floorBase = colors.cardElevated,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -189,18 +197,19 @@ fun WorkoutSessionScreen(
                 }
             }
 
-            // Conseil matériel & équivalence maison
+            // Conseils : technique, erreur fréquente, matériel (différents à chaque ouverture)
             BentoCard(backgroundColor = colors.card) {
-                val tipText = if (session.location == WorkoutLocation.MAISON) {
-                    "${def.tipNoEquipment} ${def.tipDumbbellHome}"
-                } else {
-                    "Conseil : ${def.tipNoEquipment}"
-                }
-                Text(
-                    text = tipText,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.text
-                )
+                BentoLabel("TECHNIQUE", colors.textMuted)
+                Spacer(Modifier.height(2.dp))
+                Text(text = picked.technique, style = MaterialTheme.typography.bodyMedium, color = colors.text)
+                Spacer(Modifier.height(8.dp))
+                BentoLabel("ERREUR FRÉQUENTE", colors.textMuted)
+                Spacer(Modifier.height(2.dp))
+                Text(text = picked.erreur, style = MaterialTheme.typography.bodyMedium, color = colors.text)
+                Spacer(Modifier.height(8.dp))
+                BentoLabel(if (session.location == WorkoutLocation.MAISON) "À LA MAISON" else "À LA SALLE", colors.textMuted)
+                Spacer(Modifier.height(2.dp))
+                Text(text = picked.materiel, style = MaterialTheme.typography.bodyMedium, color = colors.text)
                 if (session.location == WorkoutLocation.MAISON && def.approximateHomeEquivalence) {
                     Spacer(Modifier.height(6.dp))
                     Text(
