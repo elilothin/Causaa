@@ -43,6 +43,8 @@ class MeshBuilder {
         capStart: Boolean = false,
         capEnd: Boolean = false,
         zShift: FloatArray? = null,
+        /** Facteur radial (1 = aucun) appliqué au sommet (anneau, secteur) : sculpte pecs, abdos, dos… */
+        bump: ((Int, Int) -> Float)? = null,
     ) {
         val n = pts.size
         if (n < 2) return
@@ -61,7 +63,8 @@ class MeshBuilder {
             for (k in 0 until sectors) {
                 val v = (2.0 * PI * (k - 0.5) / sectors).toFloat()
                 val off = (zShift?.get(i) ?: 0f)
-                rings[i][k] = pts[i] + s * (cos(v) * rx[i]) + f * (sin(v) * rz[i] + off)
+                val bf = bump?.invoke(i, k) ?: 1f
+                rings[i][k] = pts[i] + s * (cos(v) * rx[i] * bf) + f * (sin(v) * rz[i] * bf + off)
             }
         }
         for (i in 0 until n - 1) {
@@ -210,7 +213,7 @@ object RigCamera {
             if (facing <= 0f) continue
             val lambert = (n.dot(LIGHT) / nl).coerceAtLeast(0f)
             val rim = if (facing < 0.30f) 0.82f + facing * 0.6f else 1f
-            val shade = ((0.50f + 0.62f * lambert) * rim).coerceIn(0.34f, 1.12f)
+            val shade = ((0.38f + 0.86f * lambert) * rim).coerceIn(0.30f, 1.15f)
             out.add(ProjTri(x1, y1, x2, y2, x3, y3, (ca.z + cb.z + cc.z) / 3f, shadeColor(t.color, shade)))
         }
         out.sortBy { it.depth }

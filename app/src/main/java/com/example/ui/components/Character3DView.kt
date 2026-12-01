@@ -59,6 +59,8 @@ fun AnimationKind.toMove(): Move = when (this) {
     AnimationKind.CRUNCH -> Move.CRUNCH
 }
 
+private fun grow(v: Float, c: Float): Float = if (v >= c) v + 0.6f else v - 0.6f
+
 @Composable
 fun Character3DView(
     params: CharacterVisualParams,
@@ -133,14 +135,15 @@ fun Character3DView(
         val tris = RigBody.mesh(rig, move, RigBody.phaseToS(phase), atGym, sceneColors)
         val projected = RigCamera.project(tris, yaw, pitch, w, h, fit)
         for (t in projected) {
+            // Triangle légèrement dilaté (0,6 px) : supprime les jointures entre facettes sans second tracé
+            val cx = (t.x1 + t.x2 + t.x3) / 3f
+            val cy = (t.y1 + t.y2 + t.y3) / 3f
             path.reset()
-            path.moveTo(t.x1, t.y1)
-            path.lineTo(t.x2, t.y2)
-            path.lineTo(t.x3, t.y3)
+            path.moveTo(grow(t.x1, cx), grow(t.y1, cy))
+            path.lineTo(grow(t.x2, cx), grow(t.y2, cy))
+            path.lineTo(grow(t.x3, cx), grow(t.y3, cy))
             path.close()
             drawPath(path, color = Color(t.color))
-            // Fin liseré de la même teinte : supprime les jointures visibles entre facettes
-            drawPath(path, color = Color(t.color), style = Stroke(width = 0.8f))
         }
         if (params.hasGoldAura) {
             drawCircle(
